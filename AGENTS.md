@@ -9,8 +9,13 @@
 SplitView Reader 在页面内注入检查器，允许用户点击元素（或确认同级批量提取），并在右侧分屏面板渲染提取内容。支持富文本/Markdown 切换、复制/导出，以及站点规则驱动的内容展开。
 
 ## 入口与运行流程
-- `background.js`（Service Worker）：处理 `chrome.action.onClicked`，注入 `content.css`、`lib/markdown-it.min.js`、`content.js`，并发送 `startSelection`。
-- `content.js`（内容脚本）：初始化检查器、跟踪悬停元素、处理点击提取、加载站点规则、展开内容、提取 HTML、管理分屏面板 UI。
+- `background.js`（Service Worker）：处理 `chrome.action.onClicked`，按顺序注入协议、设置与四个内容模块，并发送 `splitview:start-selection`。
+- `content_core.js`：维护共享状态、设置读写与模块契约。
+- `content_inspector.js`：检查器、悬停高亮、单项与同级提取。
+- `content_extractor.js`：站点规则、内容展开、DOM 安全清理、样式内联和 Markdown 转换。
+- `content_layout.js`：并排布局、页面根容器挤压、fixed 元素调整与安全恢复。
+- `content_panel.js`：Shadow DOM 面板、拖拽、设置、复制和 PDF。
+- `content.js`：绑定消息和 storage 事件的轻量启动器。
 - `content.css`：高亮框、标签、通知与分屏面板样式。
 - `manifest.json`：MV3 配置、权限与 `web_accessible_resources`（站点规则）。
 
@@ -22,8 +27,9 @@ SplitView Reader 在页面内注入检查器，允许用户点击元素（或确
 5. 提取的 HTML 在分屏面板显示；可切换模式与复制/导出。
 
 ## 关键状态与行为
+- 共享状态统一位于 `globalThis.SplitViewReader.state`。
 - 检查器状态：`isInspecting`、`currentHoveredElement`、高亮元素引用。
-- 分屏面板状态：`splitPanel`、`currentMode`、`currentContent`。
+- 分屏面板状态：`splitPanel`、`splitShadowHost`、`currentMode`、`currentContent`；主题变量从宿主页面同步。
 - `loadSiteRule()` 先尝试完整域名，再回退根域；规则文件位于 `site_rules/`。
 - 提取流程：`expandContent()` → `extractElementContent()`。
 
@@ -32,6 +38,9 @@ SplitView Reader 在页面内注入检查器，允许用户点击元素（或确
 常用字段：
 - `expandSelectors`：在提取根内点击的 CSS 选择器。
 - `expandText`：按钮/链接文本匹配关键字。
+- `extractRootSelectors`：把用户点击节点提升为站点稳定阅读根。
+- `removeSelectors`：从提取克隆中移除的节点。
+- `hideOnSplit`：分屏期间临时隐藏的页面节点。
 - `collapseStyleFix`：复制/导出时的样式修复。
 
 新增规则：
@@ -50,9 +59,10 @@ SplitView Reader 在页面内注入检查器，允许用户点击元素（或确
 ## 重要约束与注意点
 - 内容脚本使用捕获阶段监听（`addEventListener(..., true)`）拦截页面事件。
 - `#splitview-highlight-label` 必须保持 `pointer-events: auto`，否则点击标签无法触发。
-- 分屏布局通过 `body` 的 `padding-right: 40vw` 实现；关闭需恢复原始内联样式。
-- HTML→Markdown 为轻量自实现（无外部解析器）。
+- 分屏布局按左侧源页面、右侧阅读页面的 1:1 模型实现；关闭需恢复原始内联样式。
+- HTML→Markdown 为轻量自实现，无第三方运行时依赖。
 - 复制源码会内联白名单样式，保证 EPUB 友好。
+- XHTML 导出必须使用 `application/xhtml+xml`、XML 声明、XHTML 命名空间与 `.xhtml` 后缀。
 - PDF 导出通过 iframe + `window.print`；如需替换需提供等效策略。
 
 ## 本地开发/测试
@@ -68,30 +78,33 @@ SplitView Reader 在页面内注入检查器，允许用户点击元素（或确
 ## 文件一览
 | 文件/目录 | 说明 |
 |-----------|------|
-| `background.js` | Service Worker，注入脚本与启动信号 |
-| `content.js` | 检查器、提取逻辑、分屏 UI（~800 行） |
-| `content.css` | 高亮框、面板、通知样式 |
+| `background.js` | Service Worker，注入模块与启动信号 |
+| `message_protocol.js` | 跨上下文消息常量 |
+| `split_settings.js` | 设置 Schema 与 storage 契约 |
+| `content_core.js` | 共享状态与模块契约 |
+| `content_inspector.js` | 检查器交互 |
+| `content_extractor.js` | 内容展开、清理、提取与 Markdown |
+| `content_layout.js` | 并排布局与页面样式恢复 |
+| `content_panel.js` | Shadow DOM 面板与导出 |
+| `content.js` | 消息/storage 启动器 |
+| `content.css` | 高亮框、标签、通知等页面级样式 |
 | `manifest.json` | MV3 配置、权限声明 |
 | `site_rules/` | 站点规则 JSON（twitter.com、x.com） |
-| `lib/markdown-it.min.js` | Markdown 渲染库（由后台注入） |
+| `tests/` | Node 内置测试与源代码契约回归 |
 | `icons/` | 扩展图标（16/48/128px） |
 
-## 核心函数速查（content.js）
+## 核心函数速查
 | 函数 | 作用 |
 |------|------|
-| `initInspector()` | 启动检查器，绑定事件监听 |
-| `stopInspector()` | 停止检查器，移除事件监听 |
-| `highlightElement(el)` | 更新高亮框位置与标签文本 |
-| `handleLabelClick(target)` | 点击标签触发同级批量提取确认 |
-| `getSiblings(target)` | 获取相似兄弟元素（同标签+类名） |
-| `processExtraction(elements)` | 展开内容 → 提取 HTML → 显示面板 |
-| `expandContent(root)` | 根据站点规则点击展开按钮 |
-| `extractElementContent(el)` | 克隆并清理 DOM，返回 HTML |
-| `showSplitView(html)` | 创建/更新分屏面板 |
-| `loadSiteRule()` | 加载当前域名的站点规则 |
-| `htmlToMarkdown(html)` | 轻量 HTML→Markdown 转换 |
-| `copyHtmlSource()` | 复制内联样式的 HTML 源码 |
-| `exportToPDF()` | iframe + print 导出 PDF |
+| `inspector.initInspector()` | 启动检查器，绑定事件监听 |
+| `inspector.processExtraction(elements)` | 并行展开 → 提取 HTML → 显示面板 |
+| `extractor.loadSiteRule()` | 加载当前域名及回退域名的站点规则 |
+| `extractor.expandContent(root)` | 安全点击展开按钮 |
+| `extractor.extractElementContent(el)` | 样式内联并清理 DOM |
+| `layout.enableSplitLayout(width)` | 激活真正并排布局 |
+| `layout.resetSplitLayout()` | 只恢复插件实际修改的属性 |
+| `panel.showSplitView(html)` | 创建/更新 Shadow DOM 面板 |
+| `panel.closeSplitView()` | 关闭面板并恢复页面 |
 
 ## 站点规则示例
 ```json
@@ -130,32 +143,14 @@ SplitView Reader 在页面内注入检查器，允许用户点击元素（或确
 | 标签点击无效 | 确认 `pointer-events: auto` 样式存在 |
 | 站点规则未生效 | 检查文件名、JSON 格式、`web_accessible_resources` |
 
-## 后续改造清单（按优先级）
+## 当前稳定性基线（v1.4.0）
 
-### P0（优先修复）
-1. **修复标签点击目标漂移**（`content.js`）  
-   在 `handleMouseMove` 中排除 `#splitview-highlight-label`，并在点击标签时使用“上一次真实悬停元素”作为提取目标，避免误提取标签本身。
-2. **限制 `expandContent` 的危险点击**（`content.js`）  
-   文本匹配扩展时默认不点击 `a[href]`，仅点击 `button`、`[role="button"]` 或无跳转风险节点，避免触发页面跳转。
-3. **收敛权限范围（最小权限）**（`manifest.json`）  
-   评估并尽量缩小 `host_permissions`，保留 `activeTab + scripting` 动态注入主路径。
-
-### P1（核心优化）
-1. **消息协议类型化**（`background.js`、`content.js`）  
-   统一消息常量与 payload 结构，避免字符串散落和后续扩展混乱。
-2. **可选耗时逻辑迁移到 background**（`background.js`、`content.js`）  
-   为网络请求/规则拉取等逻辑预留代理通道：content 发消息，background 执行并回传。
-3. **面板 UI 隔离渲染预案**（`content.js`、`content.css`）  
-   预留 Shadow DOM 迁移接口，遇到样式污染时可快速切换。
-4. **清理遗留注释与失效分支**（`content.js`、`content.css`）  
-   删除大段 `REMOVED` 与临时注释，保留必要设计说明。
-
-### P2（稳定性与文档）
-1. **文档与实现对齐**（`README.md`、`AGENTS.md`）  
-   移除“批量锁定/Enter确认”等已失效描述，更新为当前真实流程。
-2. **导出链路稳定性增强**（`content.js`）  
-   为 `copyContent`、`copyHtmlSource`、`exportToPDF` 增加异常兜底与统一提示。
-3. **新增最小回归用例清单**（`README.md`）  
-   固化注入、悬停、单提取、同级提取、复制、PDF 六条手工回归路径。
+- 首次打开必须直接启用并排布局；关闭和二次提取不得覆盖页面完整 `cssText`。
+- 所有被修改的内联属性必须连同原始优先级一起保存和恢复。
+- 面板快速设置使用精确主机名；根域覆盖只能由用户显式配置。
+- 提取前先在同构 DOM 上复制样式，再删除节点；必须移除事件属性和危险 URL。
+- 自动展开只允许安全按钮，同级批量展开并行执行。
+- 四个内容模块必须保持职责边界，`content.js` 只负责启动。
+- 每次变更至少运行 `node --test tests/*.test.mjs`，并按 README 清单完成 Chrome 手工回归。
 
 ---

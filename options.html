@@ -9,13 +9,13 @@
 <body>
   <main class="container">
     <h1>SplitView 分屏设置</h1>
-    <p class="desc">参数化分屏仅对白名单站点生效，非白名单站点保持默认 40% 分屏宽度。</p>
+    <p class="desc">默认采用 1:1 双页面分配；站点白名单可保存独立比例。</p>
 
     <section class="card">
-      <h2>全局默认宽度</h2>
+      <h2>右侧阅读页默认宽度</h2>
       <div class="row">
-        <input id="global-width-range" type="range" min="20" max="60" step="1" value="40">
-        <input id="global-width-number" type="number" min="20" max="60" step="1" value="40">
+        <input id="global-width-range" type="range" min="20" max="80" step="1" value="50">
+        <input id="global-width-number" type="number" min="20" max="80" step="1" value="50">
         <span>%</span>
         <button id="save-global">保存</button>
       </div>
@@ -34,7 +34,7 @@
       <h2>站点独立宽度</h2>
       <div class="row">
         <input id="override-domain" type="text" placeholder="例如：example.com">
-        <input id="override-width" type="number" min="20" max="60" step="1" value="40">
+        <input id="override-width" type="number" min="20" max="80" step="1" value="50">
         <span>%</span>
         <button id="add-override">添加/更新</button>
       </div>

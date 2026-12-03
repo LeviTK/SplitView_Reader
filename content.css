@@ -47,6 +47,7 @@
   opacity: 0;
   transform: translateX(100px);
   transition: opacity 0.3s, transform 0.3s;
+  pointer-events: none;
 }
 
 #splitview-notification.show {

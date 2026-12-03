@@ -1,107 +1,121 @@
 # SplitView Reader - Chrome MV3 分屏阅读插件
 
-Arc 浏览器风格的页面内分屏阅读 Chrome 插件，支持点击提取网页内容并在右侧分屏阅读，支持富文本与 Markdown，提供沉浸式阅读体验。
+SplitView Reader 是一个按需注入的 Chrome MV3 扩展：在网页内选择内容，并在右侧真正的并排面板中阅读、复制或导出。
 
-## 🌟 核心特性
+## 核心特性
 
-- **页面内分屏**：不依赖独立窗口或侧边栏，提取后在右侧展开阅读面板；支持按白名单站点启用参数化分屏宽度。左侧页面内容完整挤压（含 `position: fixed` 导航栏等），兼容 x.com 等复杂 SPA 站点。
-- **拖动调整宽度**：面板左侧提供可拖动分割线，实时调整分屏比例（20%~60%）。
-- **元素检查与提取**：
-  - **悬停预览**：高亮鼠标当前元素并显示标签。
-  - **单项提取**：点击当前元素立即提取并显示到右侧面板。
-  - **同级提取**：点击标签后手动确认，可一次提取同级相似元素。
-  - **退出检查**：按 `Esc` 取消当前检查模式。
-- **自动展开内容**：内置站点规则引擎，支持在提取前自动点击“显示更多”、“Read more”按钮（如 X/Twitter），获取完整内容。
-- **双模式阅读**：
-  - **富文本模式**：按“每条提取结果一张卡片”展示内容，保留原始 HTML 结构与核心样式。
-  - **Markdown 模式**：实时转换为 Markdown 格式，适合笔记与存档。
-- **高级导出**：
-  - **复制内容**：一键复制富文本或 Markdown。
-  - **复制源码**：提取纯净 HTML 源码（带轻量化内联样式与绝对路径），兼容 EPUB 制作。
-  - **PDF 导出**：将阅读面板内容导出为 PDF 文件。
-- **视觉反馈**：提供清晰的高亮框与标签提示。
-- **空结果处理**：当提取不到有效内容时，不打开右侧面板，直接通知提示。
-- **参数化设置**：
-  - 支持全局默认分屏宽度（20%~60%）。
-  - 支持站点白名单与“当前站点独立宽度覆盖”。
-  - 支持面板内快速设置与扩展 Options 页面完整管理。
+- Split View 双页面：左侧源页面与右侧阅读页面默认 1:1 并排、独立滚动，源页面保持可交互。
+- 元素检查器：支持悬停高亮、单项提取，以及点击蓝色标签后确认同级批量提取。
+- 站点规则：可安全点击“显示更多”等按钮，并支持提取清理、分屏隐藏和复制样式修复。
+- X 自动适配：左侧源页面按 600/688px 断点切换 68/60px 与 88/72px 导航，并按 1:2 弹性分配主区；当前页为 X Article 时点击扩展即可直接加载正文。
+- X 风格阅读界面：同步页面明暗主题、TwitterChirp 字体和 X 的颜色/间距体系，使用约 700px 居中阅读列。
+- 手动同步：左侧源页面内容或 X Article 路由更新后，可从阅读页顶栏重新同步；同页更新保留阅读位置与当前分屏比例。
+- 双模式阅读：原文模式保留源节点计算样式；Markdown 使用内置轻量转换器，无第三方运行时依赖。
+- 导出能力：复制富文本、复制带内联样式的 HTML、下载 XHTML、通过打印上下文导出 PDF。
+- 参数化设置：默认 50% 阅读页，支持拖动分隔线、双击恢复 1:1、键盘调节和站点独立比例。
+- Shadow DOM 隔离：面板 UI 与宿主页面样式隔离。
 
-## 🚀 架构与功能设计逻辑
+## 运行链路
 
-本插件采用 **Inject Script** 模式，通过 `background.js` 在用户点击插件图标时动态向当前页面注入内容脚本，实现零侵入式的按需加载。
+1. 用户点击扩展图标。
+2. `background.js` 注入页面级 CSS、消息协议、设置模块和四个内容模块。
+3. 后台发送 `splitview:start-selection`，内容脚本确认启动结果。
+4. X Article 自动识别当前阅读根并直接提取；其他页面进入检查器选择元素。
+5. 布局模块按 1:1 分配源页面与阅读页面；两侧保持独立滚动，中间分隔线可调节比例。
+6. 用户可从阅读页顶栏同步左侧内容，也可切换 Markdown、复制 HTML、下载 XHTML、打印或关闭面板。
 
-### 1. 启动与注入
-- 用户点击插件图标触发 `chrome.action.onClicked`。
-- `background.js` 向当前 Tab 注入 `content.css` 和 `content.js`（含 `markdown-it` 库）。
-- 发送 `startSelection` 消息激活 `content.js` 中的检查器。
+## 文件结构
 
-### 2. 交互流程 (Inspector Mode)
-- **初始化**：加载当前域名的站点规则（`site_rules/<domain>.json`）。
-- **悬停 (Hover)**：
-  - `handleMouseMove` 计算鼠标下元素。
-- **提取 (Extract)**：
-  - 点击当前元素直接触发提取流程。
-  - 点击标签可触发“同级元素批量提取”确认。
-  - `expandContent` 根据规则自动展开内容（如模拟点击展开按钮）。
-  - `extractElementContent` 净化 DOM（移除脚本/广告/相对路径转绝对路径）。
-  - 对有效提取内容构建卡片，调用 `showSplitView`。
+| 文件 | 作用 |
+|---|---|
+| `manifest.json` | MV3 配置、权限、Options 页面和站点规则资源声明 |
+| `background.js` | Action 点击、动态注入、启动消息与确认 |
+| `message_protocol.js` | background/content 共用消息常量 |
+| `split_settings.js` | 设置 Schema、迁移、域名与 storage 读写 |
+| `content_core.js` | 内容脚本共享状态和模块契约 |
+| `content_inspector.js` | 悬停高亮、单项/同级提取交互 |
+| `content_extractor.js` | 站点规则、展开、清理、样式内联、HTML→Markdown |
+| `content_layout.js` | 页面挤压、fixed 调整、站点隐藏与安全恢复 |
+| `content_panel.js` | X 风格 Shadow DOM 面板、设置、拖拽、复制、XHTML 与 PDF |
+| `content.js` | 消息和 storage 事件启动器 |
+| `content.css` | 高亮框、标签和通知等页面级样式 |
+| `options.html/js/css` | 完整设置页 |
+| `site_rules/*.json` | 站点规则 |
+| `tests/*.test.mjs` | Node 内置测试与关键源代码契约回归 |
 
-### 3. 分屏阅读 (Split View Panel)
-- **布局**：提取后打开 `#splitview-panel`；对白名单站点按配置宽度分屏，非白名单保持默认 40%。
-- **渲染**：
-  - 富文本：按卡片结构渲染提取结果。
-  - Markdown：按卡片分节转换为 Markdown。
-- **工具栏**：提供模式切换、设置、复制、源码复制、PDF 导出与关闭功能。
+## 站点规则
 
-## 📂 文件功能清单
-
-### 核心运行文件 (当前生效)
-| 文件路径 | 类型 | 功能设计意义 |
-|---|---|---|
-| `manifest.json` | 配置 | 定义 MV3 权限、Action、Web 资源（站点规则）及入口。 |
-| `background.js` | 后台 | 监听图标点击事件，动态注入 CSS/JS，协调初始化消息。 |
-| `content.js` | 核心逻辑 | 实现元素检查器、同级提取确认、站点规则加载、内容提取、分屏面板渲染与交互。 |
-| `content.css` | 样式 | 定义高亮框、分屏面板及阅读内容的样式。 |
-| `options.html/js/css` | 设置页 | 管理全局宽度、白名单站点与站点独立宽度覆盖。 |
-| `lib/markdown-it.min.js` | 库 | 第三方库，用于在前端将 HTML 转换为 Markdown。 |
-| `site_rules/*.json` | 规则配置 | 针对特定站点（如 x.com, twitter.com）定义的自动展开策略与样式修复规则。 |
-| `icons/` | 资源 | 插件图标资源及生成脚本。 |
-
-### 遗留/备用文件 (当前未启用)
-> 以下文件属于早期开发阶段或备用方案，目前不在主链路中使用，但保留作为参考。
-
-| 文件路径 | 类型 | 说明 |
-|---|---|---|
-| `splitview.*` | 独立窗口 | 原计划使用独立 Popup 窗口显示内容，现已改为页面内嵌入。 |
-| `sidepanel.*` | 侧边栏 | 原计划使用 Chrome Side Panel API，现已废弃。 |
-| `inspector.js` | 旧逻辑 | 独立的检查器逻辑，现已合并重构入 `content.js`。 |
-| `popup.*` | 弹窗 | 默认的扩展弹窗，当前 Action 直接触发注入，不显示此弹窗。 |
-| `styles.css` | 样式 | 配套 `popup.html` 的样式文件。 |
-
-## 🛠️ 安装与开发
-
-1. 克隆本项目。
-2. 打开 Chrome 浏览器，进入 `chrome://extensions/`。
-3. 开启右上角的 **开发者模式**。
-4. 点击 **加载已解压的扩展程序**，选择本目录。
-5. 打开任意网页（推荐 Twitter/X 帖子列表测试），点击插件图标即可使用。
-
-## 📝 站点规则示例 (`site_rules/x.com.json`)
+文件名使用域名，例如 `site_rules/x.com.json`：
 
 ```json
 {
   "host": "x.com",
   "expandSelectors": ["button[data-testid='tweet-text-show-more-link']"],
-  "expandText": ["显示更多", "Show more"],
+  "expandText": ["显示更多", "Show more", "Read more"],
+  "extractRootSelectors": ["[data-testid='twitterArticleReadView']"],
+  "autoExtractSelectors": ["[data-testid='twitterArticleReadView']"],
+  "defaultPanelWidthPct": 50,
+  "compactMode": {
+    "type": "x-navigation",
+    "compactCanvasMaxWidthPx": 987,
+    "fluidMainBreakpointPx": 688,
+    "smallNavigationMaxWidthPx": 599,
+    "smallNavigationColumnWidthPx": 68,
+    "smallNavigationRailWidthPx": 60,
+    "navigationColumnWidthPx": 88,
+    "navigationRailWidthPx": 72,
+    "primaryColumnWidthPx": 600
+  },
+  "removeSelectors": ["[role='group']", "button"],
   "hideOnSplit": ["[data-testid='sidebarColumn']"],
   "collapseStyleFix": {
     "maxHeight": "none",
-    "lineClamp": "unset"
+    "overflow": "visible",
+    "-webkit-line-clamp": "unset"
   }
 }
 ```
 
-- `hideOnSplit`：分屏打开时隐藏匹配的元素，关闭后自动恢复。
+- `expandSelectors`：仅点击安全的 `button` 或 `[role="button"]`。
+- `expandText`：选择器未命中时按按钮文本回退。
+- `extractRootSelectors`：从用户点击位置提升到稳定阅读根；X Article 默认提取 `twitterArticleReadView`。
+- `autoExtractSelectors`：点击扩展后优先查找当前阅读根，命中时跳过检查器并直接打开面板。
+- `defaultPanelWidthPct`：站点未配置独立比例时使用的阅读页面默认宽度。
+- `compactMode`：分屏站点紧凑布局。X 使用源页面容器查询而不是浏览器视口查询，按 CDP 实测的 `600 / 688 / 988px` 分界复刻原生窄栏，并将紧凑画布限制在 987px。
+- `removeSelectors`：从提取克隆中删除不需要的节点。
+- `hideOnSplit`：分屏打开时隐藏页面节点，关闭时恢复原值和优先级。
+- `collapseStyleFix`：复制富文本时解除折叠样式。
+
+面板快速设置使用精确主机名，避免将 `news.bbc.co.uk` 错误归为 `co.uk`。Options 页面仍可手工添加 `example.co.uk`，显式让规则覆盖其子域。
+
+## 安装与开发
+
+1. 打开 `chrome://extensions/` 并开启开发者模式。
+2. 点击“加载已解压的扩展程序”，选择项目根目录。
+3. 修改文件后，在扩展卡片点击刷新，并重新加载测试页面。
+
+运行自动化回归：
+
+```bash
+node --test tests/*.test.mjs
+```
+
+## 最小手工回归清单
+
+- [ ] 点击扩展图标后进入检查模式，悬停高亮和蓝色标签位置正确。
+- [ ] 首次打开后左右严格接近 1:1，左侧源页面和右侧阅读页面可分别滚动。
+- [ ] X 分屏后左侧导航在 599/600px 与 687/688px 两个边界正确切换，右栏持续隐藏；关闭面板后恢复 X 原布局。
+- [ ] X Article 页面点击扩展图标后不进入检查器，直接加载当前文章。
+- [ ] 更新左侧 X Article 后点击阅读页同步按钮，右侧正文更新；同页同步不改变分屏比例和阅读位置。
+- [ ] 拖动分隔线可实时调整比例；双击或聚焦后按 Home/0 恢复 1:1。
+- [ ] 点击单个元素后，首次打开即为真正并排布局，不覆盖左侧页面。
+- [ ] 点击蓝色标签、确认后可提取同级项目；“显示更多”不会触发页面跳转。
+- [ ] 原文与 Markdown 可切换；X Article 标题为 34/44px、正文为 17/28px，图片和链接正常。
+- [ ] 复制、HTML、XHTML 可用；下载的 `.xhtml` 可由 XML 解析器打开；打印按钮能打开独立打印上下文。
+- [ ] 拖动宽度后页面与面板同步变化，浏览器 resize 后宽度不回退。
+- [ ] 关闭和二次提取后，页面原有 `html/body` 及根容器内联样式保持不变。
+- [ ] 提取通知显示期间仍可立即点击关闭；关闭同步中的阅读页后不会被异步任务重新打开。
+- [ ] Options 或面板修改设置后，已打开的分屏实时刷新。
 
 ## License
 

@@ -2,10 +2,12 @@
  * 后台服务脚本 (Service Worker)
  * 功能：
  * 1. 监听插件图标点击事件 (chrome.action.onClicked)。
- * 2. 动态向当前标签页注入 CSS (content.css) 和 JS (split_settings.js, lib/markdown-it.min.js, content.js)。
- * 3. 发送 'startSelection' 消息激活页面内的检查器。
+ * 2. 动态向当前标签页注入 CSS、共享协议、设置模块与四个内容模块。
+ * 3. 发送 START_SELECTION 消息并等待内容脚本确认。
  */
-const ACTION_START_SELECTION = 'startSelection';
+importScripts('message_protocol.js');
+
+const { START_SELECTION } = globalThis.SplitViewProtocol;
 const CONTENT_SCRIPT_RUNTIME_VERSION = chrome.runtime.getManifest().version;
 const SUPPORTED_PROTOCOLS = ['http:', 'https:'];
 const RESTRICTED_URL_ERROR_FRAGMENT = 'Cannot access a chrome:// URL';
@@ -76,7 +78,16 @@ chrome.action.onClicked.addListener(async (tab) => {
     try {
       await chrome.scripting.executeScript({
         target: { tabId: tab.id },
-        files: ['split_settings.js', 'lib/markdown-it.min.js', 'content.js']
+        files: [
+          'message_protocol.js',
+          'split_settings.js',
+          'content_core.js',
+          'content_inspector.js',
+          'content_extractor.js',
+          'content_layout.js',
+          'content_panel.js',
+          'content.js'
+        ]
       });
     } catch (err) {
       if (isRestrictedUrlInjectionError(err)) {
@@ -89,9 +100,13 @@ chrome.action.onClicked.addListener(async (tab) => {
 
   // 发送启动消息，确保即使脚本已存在也能重新激活
   try {
-    await chrome.tabs.sendMessage(tab.id, { action: ACTION_START_SELECTION });
+    const response = await chrome.tabs.sendMessage(tab.id, {
+      action: START_SELECTION
+    });
+    if (!response || response.ok !== true) {
+      console.warn('SplitView: content script did not confirm startup.', response);
+    }
   } catch (err) {
-    // 忽略错误，可能是脚本刚注入还未准备好，或者已经自动启动
-    console.log('Message sending failed (script might be initializing):', err);
+    console.error('SplitView: failed to start content script:', err);
   }
 });

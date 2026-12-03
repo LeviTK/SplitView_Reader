@@ -4,8 +4,31 @@
     "button[data-testid='tweet-text-show-more-link']"
   ],
   "expandText": ["显示更多", "Show more", "Read more"],
-  "extractRootSelectors": [],
-  "removeSelectors": [],
+  "extractRootSelectors": [
+    "[data-testid='twitterArticleReadView']"
+  ],
+  "autoExtractSelectors": [
+    "[data-testid='twitterArticleReadView']"
+  ],
+  "defaultPanelWidthPct": 50,
+  "compactMode": {
+    "type": "x-navigation",
+    "compactCanvasMaxWidthPx": 987,
+    "fluidMainBreakpointPx": 688,
+    "smallNavigationMaxWidthPx": 599,
+    "smallNavigationColumnWidthPx": 68,
+    "smallNavigationRailWidthPx": 60,
+    "navigationColumnWidthPx": 88,
+    "navigationRailWidthPx": 72,
+    "primaryColumnWidthPx": 600
+  },
+  "removeSelectors": [
+    "[role='group']",
+    "button"
+  ],
+  "hideOnSplit": [
+    "[data-testid='sidebarColumn']"
+  ],
   "collapseStyleFix": {
     "maxHeight": "none",
     "overflow": "visible",

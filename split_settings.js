@@ -9,14 +9,14 @@
   'use strict';
 
   const STORAGE_KEY_SPLIT_SETTINGS = 'splitViewSettings';
-  const SETTINGS_SCHEMA_VERSION = 2;
+  const SETTINGS_SCHEMA_VERSION = 3;
 
   const DEFAULT_SPLIT_SETTINGS = {
     version: SETTINGS_SCHEMA_VERSION,
     global: {
-      defaultWidthPct: 40,
+      defaultWidthPct: 50,
       minWidthPct: 20,
-      maxWidthPct: 60,
+      maxWidthPct: 80,
       stepPct: 1
     },
     whitelist: {
@@ -52,12 +52,9 @@
   }
 
   function getDomainKey(hostname) {
-    const normalized = normalizeDomain(hostname);
-    const parts = normalized.split('.').filter(Boolean);
-    if (parts.length > 2) {
-      return parts.slice(-2).join('.');
-    }
-    return normalized;
+    // 快速设置使用精确主机名，避免把 news.bbc.co.uk 错归为 co.uk，
+    // 进而让一个站点的设置意外作用于整个公共后缀。
+    return normalizeDomain(hostname);
   }
 
   function matchDomainRule(hostname, domains) {
@@ -76,6 +73,24 @@
     2(value) {
       const migrated = value && typeof value === 'object' ? deepClone(value) : {};
       migrated.version = 2;
+      return migrated;
+    },
+    3(value) {
+      const migrated = value && typeof value === 'object' ? deepClone(value) : {};
+      migrated.global =
+        migrated.global && typeof migrated.global === 'object'
+          ? migrated.global
+          : {};
+      const usesLegacyDefaults =
+        Number(migrated.global.defaultWidthPct) === 40 &&
+        Number(migrated.global.maxWidthPct) === 60;
+      if (migrated.global.defaultWidthPct === undefined || usesLegacyDefaults) {
+        migrated.global.defaultWidthPct = 50;
+      }
+      if (migrated.global.maxWidthPct === undefined || usesLegacyDefaults) {
+        migrated.global.maxWidthPct = 80;
+      }
+      migrated.version = 3;
       return migrated;
     }
   };

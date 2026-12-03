@@ -60,7 +60,13 @@ function renderWhitelist() {
 
   domains.forEach((domain) => {
     const li = document.createElement('li');
-    li.innerHTML = `<span>${domain}</span><button data-domain="${domain}" data-action="remove-whitelist">移除</button>`;
+    const label = document.createElement('span');
+    label.textContent = domain;
+    const button = document.createElement('button');
+    button.textContent = '移除';
+    button.dataset.domain = domain;
+    button.dataset.action = 'remove-whitelist';
+    li.append(label, button);
     list.appendChild(li);
   });
 }
@@ -80,10 +86,13 @@ function renderOverrides() {
     .sort(([a], [b]) => a.localeCompare(b))
     .forEach(([domain, cfg]) => {
       const li = document.createElement('li');
-      li.innerHTML = `
-        <span>${domain} - ${cfg.widthPct}%</span>
-        <button data-domain="${domain}" data-action="remove-override">移除</button>
-      `;
+      const label = document.createElement('span');
+      label.textContent = `${domain} - ${cfg.widthPct}%`;
+      const button = document.createElement('button');
+      button.textContent = '移除';
+      button.dataset.domain = domain;
+      button.dataset.action = 'remove-override';
+      li.append(label, button);
       list.appendChild(li);
     });
 }

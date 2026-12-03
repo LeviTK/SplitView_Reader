@@ -1,9 +1,19 @@
-# 修复 TODO（按执行顺序）
+# v1.4.0 执行清单
 
-- [x] 1. 仓库卫生：忽略 `.DS_Store`，清理索引中的已跟踪 `.DS_Store`
-- [x] 2. 修复标签点击目标漂移（`content.js`）
-- [x] 3. 限制 `expandContent` 危险点击（`content.js`）
-- [x] 4. 增强复制/PDF 导出异常兜底（`content.js`）
-- [x] 5. 收敛权限范围（`manifest.json`）
-- [x] 6. 消息协议常量化 + README 与实现对齐（`background.js`、`content.js`、`README.md`）
-- [x] 7. 完成最终回归检查并收尾
+- [x] 修复首次打开未启用并排布局
+- [x] 修复关闭时覆盖页面完整内联样式
+- [x] 修复拖拽/resize 宽度状态漂移
+- [x] 修复公共后缀域名误判
+- [x] 修复 DOM 清理后的样式映射错位
+- [x] 增强提取 DOM 安全清理
+- [x] 并行化批量展开并缩短等待
+- [x] 移除 markdown-it 运行时依赖
+- [x] 拆分四个内容模块并统一消息协议
+- [x] 更新 README、AGENTS.md、CHANGELOG
+- [x] 添加并通过 Node 自动化回归
+- [x] 按 X 专注模式重做阅读器 UI 和主题同步
+- [x] 保持 X Article 标题/正文原始计算样式
+- [x] 新增 XHTML 文件导出
+- [x] 默认识别 X Article 阅读根并移除互动区
+- [x] 使用 CDP 对 X 原生 345/599/600/687/688/841/864/987px 布局完成盒模型回归
+- [ ] 在重新加载的 Chrome 扩展中完成 X 实站回归
